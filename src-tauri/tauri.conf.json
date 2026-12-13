@@ -3,14 +3,12 @@
   "productName": "16Launcher",
   "version": "3.3.9",
   "identifier": "com.16steyy.16Launcher",
-
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
-
   "app": {
     "windows": [
       {
@@ -29,18 +27,24 @@
         "enable": true,
         "scope": {
           "requireLiteralLeadingDot": false,
-          "allow": ["$APPDATA/16Launcher/**", "$DATA/16Launcher/**"]
+          "allow": [
+            "$APPDATA/16Launcher/**",
+            "$DATA/16Launcher/**"
+          ]
         }
       }
     }
   },
-
   "bundle": {
     "active": true,
-    "targets": ["appimage", "deb", "rpm", "nsis", "dmg"],
+    "targets": [
+      "nsis"
+    ],
     "fileAssociations": [
       {
-        "ext": ["mrpack"],
+        "ext": [
+          "mrpack"
+        ],
         "name": "Modrinth Modpack",
         "description": "Modrinth modpack (.mrpack)",
         "mimeType": "application/octet-stream"
@@ -53,32 +57,20 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "createUpdaterArtifacts": true,
-    "linux": {
-      "appimage": {
-        "bundleMediaFramework": true
+    "createUpdaterArtifacts": false,
+    "windows": {
+      "webviewInstallMode": {
+        "type": "fixedRuntime",
+        "path": "./webview2-109/"
       },
-      "deb": {
-        "depends": [
-          "libwebkit2gtk-4.1-0",
-          "libgtk-3-0",
-          "libayatana-appindicator3-1"
-        ]
-      },
-      "rpm": {
-        "depends": [
-          "webkit2gtk4.1",
-          "gtk3",
-          "libayatana-appindicator"
-        ]
+      "nsis": {
+        "installMode": "currentUser"
       }
     },
-    "macOS": {
-      "entitlements": "./Entitlements.plist",
-      "minimumSystemVersion": "11.0"
-    }
+    "resources": [
+      "resources/bootstrap.jar"
+    ]
   },
-
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEEwNzkxNTE1RDY5MzNFRDMKUldUVFBwUFdGUlY1b04yR0RvNG5FUDNpTW9nOWgzVEJsMGZiUnlPT1Y3TTNVa0NGSGp0bWUzclMK",
