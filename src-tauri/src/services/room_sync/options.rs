@@ -45,7 +45,7 @@ pub(super) fn sanitize(options: SyncOptions) -> Option<SyncOptions> {
     let shader_ok = options
         .shader_pack
         .as_deref()
-        .is_none_or(|name| name.len() <= MAX_PACK_ID_LEN && is_safe_component(name));
+        .map_or(true, |name| name.len() <= MAX_PACK_ID_LEN && is_safe_component(name));
     (packs_ok && shader_ok).then_some(options)
 }
 
