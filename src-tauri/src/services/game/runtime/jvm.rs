@@ -126,6 +126,18 @@ pub(crate) fn build_java_command(
         }
     }
 
+    // 32-bit JVM (Windows 32-bit) cannot reserve a larger contiguous heap.
+    #[cfg(target_pointer_width = "32")]
+    {
+        const MAX_HEAP_MB_32BIT: u32 = 1280;
+        if xmx_mb > MAX_HEAP_MB_32BIT {
+            xmx_mb = MAX_HEAP_MB_32BIT;
+        }
+        if xms_mb > xmx_mb {
+            xms_mb = xmx_mb;
+        }
+    }
+
     let xms_flag = format!("-Xms{}", format_mb_to_spec(xms_mb));
     let xmx_flag = format!("-Xmx{}", format_mb_to_spec(xmx_mb));
 
