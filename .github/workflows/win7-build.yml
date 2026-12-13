@@ -1,0 +1,73 @@
+name: Win7 x86 build
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # bootstrap.jar под Java 8
+      - name: Build bootstrap.jar for Java 8
+        shell: bash
+        run: |
+          cd src-tauri
+          mkdir -p _b && javac --release 8 -d _b ProxyAuthBootstrap.java
+          mkdir -p resources
+          jar cf resources/bootstrap.jar -C _b .
+
+      # WebView2 109 (последний для Win7), x86
+      - name: Download WebView2 109 x86
+        shell: pwsh
+        working-directory: src-tauri
+        run: |
+          $v = "109.0.1518.78"
+          $cab = "Microsoft.WebView2.FixedVersionRuntime.$v.x86.cab"
+          Invoke-WebRequest -Uri "https://github.com/westinyang/WebView2RuntimeArchive/releases/download/$v/$cab" -OutFile $cab
+          Expand $cab -F:* .
+          Rename-Item "Microsoft.WebView2.FixedVersionRuntime.$v.x86" "webview2-109"
+          Get-ChildItem webview2-109 | Select-Object -First 5
+
+      - name: Rust toolchains
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup toolchain install 1.77.2 --profile minimal --target i686-pc-windows-msvc
+
+      # lock-файл под Rust 1.77
+      - name: Generate lockfile
+        shell: bash
+        env:
+          CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
+        run: |
+          cd src-tauri
+          rm -f Cargo.lock
+          cargo +stable generate-lockfile
+
+      # на случай, если крипто-библиотеке (ring/aws-lc) нужен NASM для 32-бит
+      - name: Install NASM
+        shell: pwsh
+        run: |
+          choco install nasm -y --no-progress
+          "C:\Program Files\NASM" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - run: npm ci
+
+      - name: Build
+        shell: bash
+        run: npm run tauri build -- --target i686-pc-windows-msvc
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 16Launcher-win7-x86
+          path: src-tauri/target/i686-pc-windows-msvc/release/bundle/nsis/*.exe
+          
