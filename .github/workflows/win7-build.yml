@@ -51,11 +51,36 @@ jobs:
 
       - run: npm ci
 
-      - name: Build
+      # Tauri CLI не знает tier-3 цель i686-win7-windows-msvc, поэтому собираем без него:
+      # фронтенд -> cargo (nightly + build-std) -> портативная папка
+      - name: Build frontend
         shell: bash
-        run: npm run tauri build -- --target i686-win7-windows-msvc
+        run: npm run build
+
+      - name: Build Rust (Win7 x86)
+        shell: bash
+        working-directory: src-tauri
+        run: cargo +nightly build --release --features tauri/custom-protocol
+
+      - name: Package portable build
+        shell: pwsh
+        run: |
+          $rel = "src-tauri/target/i686-win7-windows-msvc/release"
+          $out = "portable/16Launcher"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item "$rel/mc16launcher.exe" "$out/16Launcher.exe"
+          Copy-Item "src-tauri/webview2-109" "$out/webview2-109" -Recurse
+          New-Item -ItemType Directory -Force "$out/resources" | Out-Null
+          Copy-Item "src-tauri/resources/bootstrap.jar" "$out/resources/"
+          $bat = @'
+          @echo off
+          set "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER=%~dp0webview2-109"
+          start "" "%~dp016Launcher.exe"
+          '@
+          ($bat -split "`n" | ForEach-Object { $_.Trim() }) -join "`r`n" | Set-Content -Encoding ASCII "$out/Start 16Launcher.bat"
+          Get-ChildItem $out
 
       - uses: actions/upload-artifact@v4
         with:
           name: 16Launcher-win7-x86
-          path: src-tauri/target/i686-win7-windows-msvc/release/bundle/nsis/*.exe
+          path: portable/16Launcher
