@@ -57,6 +57,23 @@ jobs:
         shell: bash
         run: npm run build
 
+      # старые windows-targets (0.42/0.48) не находят свои .lib для цели *-win7-*,
+      # поэтому добавляем пути поиска вручную
+      - name: Add link paths for legacy windows libs
+        shell: pwsh
+        working-directory: src-tauri
+        run: |
+          cargo +nightly fetch --target i686-win7-windows-msvc
+          $paths = @()
+          foreach ($v in @("0.42.2", "0.48.5")) {
+            $p = (Resolve-Path "$env:USERPROFILE\.cargo\registry\src\*\windows_i686_msvc-$v\lib").Path
+            Write-Host "found: $p"
+            Get-ChildItem $p | Select-Object -First 3
+            $paths += "-L native=$p"
+          }
+          $flags = "-C target-feature=+crt-static " + ($paths -join " ")
+          "CARGO_TARGET_I686_WIN7_WINDOWS_MSVC_RUSTFLAGS=$flags" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
       - name: Build Rust (Win7 x86)
         shell: bash
         working-directory: src-tauri
