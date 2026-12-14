@@ -37,21 +37,10 @@ jobs:
           Rename-Item "Microsoft.WebView2.FixedVersionRuntime.$v.x86" "webview2-109"
           Get-ChildItem webview2-109 | Select-Object -First 5
 
-      - name: Rust toolchains
+      # nightly + build-std: цель i686-win7-windows-msvc (Rust для Win7 32-бит)
+      - name: Rust nightly
         shell: bash
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup toolchain install 1.77.2 --profile minimal --target i686-pc-windows-msvc
-
-      # lock-файл под Rust 1.77
-      - name: Generate lockfile
-        shell: bash
-        env:
-          CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
-        run: |
-          cd src-tauri
-          rm -f Cargo.lock
-          cargo +stable generate-lockfile
+        run: rustup toolchain install nightly --profile minimal --component rust-src
 
       # на случай, если крипто-библиотеке (ring/aws-lc) нужен NASM для 32-бит
       - name: Install NASM
@@ -64,10 +53,9 @@ jobs:
 
       - name: Build
         shell: bash
-        run: npm run tauri build -- --target i686-pc-windows-msvc
+        run: npm run tauri build -- --target i686-win7-windows-msvc
 
       - uses: actions/upload-artifact@v4
         with:
           name: 16Launcher-win7-x86
-          path: src-tauri/target/i686-pc-windows-msvc/release/bundle/nsis/*.exe
-          
+          path: src-tauri/target/i686-win7-windows-msvc/release/bundle/nsis/*.exe
