@@ -79,6 +79,71 @@ jobs:
         working-directory: src-tauri
         run: cargo +nightly build --release --features tauri/custom-protocol
 
+      # Проверка: не импортирует ли .exe функции, которых нет в Windows 7
+      - name: Check Win7 compatibility of imports
+        shell: bash
+        continue-on-error: true
+        run: |
+          python -m pip install pefile
+          python - <<'PY'
+          import pefile
+          path = "src-tauri/target/i686-win7-windows-msvc/release/mc16launcher.exe"
+          bad_funcs = {
+              "WaitOnAddress", "WakeByAddressSingle", "WakeByAddressAll",
+              "GetSystemTimePreciseAsFileTime", "SetThreadDescription", "GetThreadDescription",
+              "ProcessPrng", "CreateFile2", "GetOverlappedResultEx", "PrefetchVirtualMemory",
+              "DiscardVirtualMemory", "OfferVirtualMemory", "ReclaimVirtualMemory",
+              "GetDpiForMonitor", "SetProcessDpiAwareness", "GetProcessDpiAwareness",
+              "GetDpiForWindow", "GetDpiForSystem", "SetProcessDpiAwarenessContext",
+              "AreDpiAwarenessContextsEqual", "EnableNonClientDpiScaling",
+              "GetSystemMetricsForDpi", "AdjustWindowRectExForDpi", "SetThreadInformation",
+              "GetCurrentThreadStackLimits", "QueryUnbiasedInterruptTimePrecise",
+              "CompareObjectHandles", "GetPackageFamilyName", "GetCurrentPackageFullName",
+              "SetThreadpoolTimerEx", "SetFileInformationByHandle2",
+          }
+          bad_dlls = {"bcryptprimitives.dll", "shcore.dll", "dcomp.dll", "combase.dll",
+                      "api-ms-win-core-synch-l1-2-0.dll", "api-ms-win-core-synch-l1-2-1.dll"}
+          pe = pefile.PE(path)
+          lines, flagged = [], []
+          entries = list(getattr(pe, "DIRECTORY_ENTRY_IMPORT", [])) + list(getattr(pe, "DIRECTORY_ENTRY_DELAY_IMPORT", []))
+          for e in entries:
+              dll = e.dll.decode().lower()
+              if dll in bad_dlls or dll.startswith("api-ms-win-core-winrt"):
+                  flagged.append("DLL " + dll)
+              for imp in e.imports:
+                  name = imp.name.decode() if imp.name else "ord%s" % imp.ordinal
+                  lines.append(dll + ": " + name)
+                  if name in bad_funcs:
+                      flagged.append(dll + ": " + name)
+          open("win7-imports.txt", "w").write("\n".join(sorted(set(lines))) + "\n")
+          print("DLLs:", sorted({l.split(":")[0] for l in lines}))
+          for l in sorted(set(lines)):
+              if l.startswith("combase.dll") or l.startswith("api-ms-win-core-winrt"):
+                  print("WINRT IMPORT ->", l)
+          print("total imports:", len(set(lines)))
+          if flagged:
+              for f in sorted(set(flagged)):
+                  print("::warning::NOT on Win7: " + f)
+          else:
+              print("No known Win8+ imports found")
+          PY
+
+      - name: Dump dependency tree
+        shell: bash
+        working-directory: src-tauri
+        continue-on-error: true
+        run: cargo +nightly tree --target i686-win7-windows-msvc -e normal --prefix depth > ../deps-tree.txt
+
+      - name: Upload imports report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: win7-imports-report
+          path: |
+            win7-imports.txt
+            deps-tree.txt
+          if-no-files-found: ignore
+
       - name: Package portable build
         shell: pwsh
         run: |
